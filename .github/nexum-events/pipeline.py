@@ -13,7 +13,8 @@ Two modes, both starting from the REFERENCE WORLD (a verified xz archive in a pr
   C. checks        the world may only GROW: every source outside the allowlist byte-identical, nothing lost,
                    no duplicate identifier, no event in the future, provenance on every new or changed event
   D. snapshot      build, parity (Python, bundles, browser), assembly within the Cloudflare Free limits; no raw record
-                   beyond its source's exposure policy; no type with fewer elements than the site in production
+                   beyond its source's exposure policy; no source type with fewer elements than the site in
+                   production (a derived type, computed by a rule, may go down within a small tolerance)
 
 Without a reference world the run stops: NEXUM never rebuilds the world from scratch on its own. A run that fails
 writes nothing but its report; the next run starts again from the last good reference world.
@@ -40,6 +41,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import tomllib
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -74,6 +76,11 @@ DUP_DAYS = 60
 # O9 (first search ≤ 6,000 ms at ~1,012,500 B/s, measured 5,866.7 ms on live-716): the search index may grow by
 # ~100 KB at most before the threshold is at risk; a candidate above this size needs the author's benchmark
 SEARCH_INDEX_MAX_BYTES = 4_600_000
+# DERIVED TYPES (2026-12-22): the insights of the Core's rules (rules/*.toml) are recomputed from the sources, so they
+# may rightly go down when a source corrects or withdraws an event (exposure_context 195 → 194 stopped every publish
+# from 2026-12-01). A drop within this tolerance is said in the report; a larger one still stops the publish. The types
+# that come from the sources keep the strict rule: never fewer than production.
+DERIVED_DROP_MIN, DERIVED_DROP_SHARE = 5, 0.05
 CF_MAX_FILES, CF_MAX_FILE_BYTES = 20_000, 25 * 1024 * 1024
 MANIFEST, ARCHIVE = "manifest.json", "world.tar.xz"
 # GitHub refuses a release file of 2 GiB or more: above 1.5 GiB the reference world is signalled (never pruned, never
@@ -446,8 +453,14 @@ def _get_json(url):
         return json.loads(r.read().decode("utf-8"))
 
 
+def derived_types() -> set:
+    """The types computed by the Core's rules (their ids), never delivered by a source."""
+    return {tomllib.loads(f.read_text(encoding="utf-8"))["rule"]["id"] for f in (ROOT / "rules").glob("*.toml")}
+
+
 def production_check(url: str, snap_live: pathlib.Path) -> dict:
-    """The site in production vs the candidate: same or newer world, and no type with fewer elements."""
+    """The site in production vs the candidate: same or newer world, no source type with fewer elements, no derived
+    type (an insight of a rule) down by more than max(DERIVED_DROP_MIN, DERIVED_DROP_SHARE) or gone."""
     try:
         pc = _get_json(url.rstrip("/") + "/current.json")
         ps = _get_json(url.rstrip("/") + pc["base"] + "api/status.json")
@@ -457,7 +470,11 @@ def production_check(url: str, snap_live: pathlib.Path) -> dict:
     cs = json.loads((snap_live / "s" / cc["version"] / "api" / "status.json").read_text())
     pt, ct = (ps.get("data", ps).get("by_type", {}), cs.get("data", cs).get("by_type", {}))
     fewer = {t: [n, ct.get(t, 0)] for t, n in pt.items() if ct.get(t, 0) < n}
-    res = {"production": pc["version"], "candidate": cc["version"], "fewer": fewer,
+    derived = derived_types()
+    accepted = {t: v for t, v in fewer.items() if t in derived and v[1] > 0
+                and v[0] - v[1] <= max(DERIVED_DROP_MIN, int(v[0] * DERIVED_DROP_SHARE))}
+    fewer = {t: v for t, v in fewer.items() if t not in accepted}
+    res = {"production": pc["version"], "candidate": cc["version"], "fewer": fewer, "derived_fewer": accepted,
            "world_version": [pc.get("world_version"), cc["world_version"]]}
     if fewer or cc["world_version"] < (pc.get("world_version") or 0):
         raise Stop(8, f"the candidate has less than production: {fewer or res['world_version']}")
