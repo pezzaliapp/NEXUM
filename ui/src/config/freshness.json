@@ -7,6 +7,9 @@
   "usgs.earthquakes": 48,
   "nasa.eonet": 48,
   "cems.rapid_mapping": 48,
-  "celestrak.gp": 48
+  "celestrak.gp": 48,
+  "us.cisa_kev": 48,
+  "us.ofac_sdn": 48,
+  "tor.exits": 48
 }
 }

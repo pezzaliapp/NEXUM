@@ -57,7 +57,11 @@ PHASE1 = ("usgs.earthquakes", "nasa.eonet", "cems.rapid_mapping")
 # to the reference world, measured 2026-10-22): only the publish makes a snapshot, so the update runs would add data
 # nobody sees. Each satellite is fetched, judged and signalled on its own: one failing never stops the other. A failed
 # day keeps the last good file; the browser draws only the last 24 hours.
-PUBLISH_ONLY = ("celestrak.gp", "nasa.firms", "nasa.firms.noaa20")
+# PUBLIC REGISTERS (2026-12-30): CISA KEV, OFAC SDN and the Tor exit list, frozen at 4 October because no job asked them.
+# Once a day, one file each, no key, through the Core's own fetch: tables only (no object, no event, no search entry).
+# An answer that is not the register keeps the last good one in the table and is signalled (unusable_payloads).
+REGISTERS = ("us.cisa_kev", "us.ofac_sdn", "tor.exits")
+PUBLISH_ONLY = ("celestrak.gp", "nasa.firms", "nasa.firms.noaa20", *REGISTERS)
 RUNNERS = {"celestrak.gp": pathlib.Path(__file__).resolve().parent / "orbits.py"}
 # USGS: the current year's FDSN window (M ≥ 5.5, one request) closes any gap the 7-day feed cannot reach, then the feed
 MODES = {"usgs.earthquakes": ("backfill", "incremental")}
@@ -379,6 +383,21 @@ def _fetch_errors(source, summary):
     return [f"{st} {e}"[:200] for st, e in rows if e]
 
 
+def unusable_payloads(db, sources) -> list:
+    """The registers whose latest answer (HTTP 200) is not the register: the health says "ok", the table keeps the last
+    good file. Read from the fetch log: a payload already known writes no new raw record."""
+    from connectors import registers
+    from nexum.core.raw import RawStore
+    store, bad = RawStore(LIVE / "raw"), []
+    with ro(db) as c:
+        for s in sources:
+            r = c.execute("SELECT r.sha256 FROM fetch_log f JOIN raw_record r ON r.raw_id = f.raw_id "
+                          "WHERE f.source_id=? AND f.error IS NULL ORDER BY f.requested_ms DESC LIMIT 1", (s,)).fetchone()
+            if r and not registers.usable(store.get(r[0])):
+                bad.append(s)
+    return bad
+
+
 def snapshot_and_assemble(res: dict, npm_ci=True) -> dict:
     """Fills `res` step by step (the report keeps what ran, also when a step fails)."""
     for name, cmd, cwd in (
@@ -512,6 +531,9 @@ def run(a) -> int:
         for s in allow:
             if health.get(s) == "suspended":
                 acq[s]["status"] = "suspended"
+        for s in unusable_payloads(db, [s for s in allow if s in REGISTERS]):
+            if acq[s]["status"] != "suspended":
+                acq[s].update(status="failed", error="the last answer is not the register: the last good file is kept")
         rep["phases"]["acquisition"] = acq
         attention = {s: v["status"] for s, v in acq.items() if v["status"] in ("failed", "suspended")}
         if attention:                       # the run goes on with the other sources; the workflow signals this file

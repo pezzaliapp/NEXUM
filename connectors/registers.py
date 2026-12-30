@@ -8,19 +8,26 @@
                 organisation, for the vendor lookup of the network tools. GET /tables/oui
   tor.exits     The Tor Project's list of exit relays (public network metadata): is an address a Tor exit? GET /tables/torexits
 
-No record is stored per row: the registers are shown as published, with their date."""
+No record is stored per row: the registers are shown as published, with their date.
+
+2026-12-30: us.cisa_kev is read from CISA's own GitHub repository (cisagov/kev-data, kept in step with cisa.gov, CC0).
+usable(): an answer that is not a register (an error page with status 200, a truncated or empty file) never replaces
+the last good one."""
 
 import csv
 import io
+import ipaddress
 import json
 
 from nexum.core.scheduler import FetchRequest
 
 VERSION = "1.0.0"
+SAY_REFUSED = True          # the API says when the last answer was not usable (last_answer_refused)
 URLS = {"us.ofac_sdn": "https://www.treasury.gov/ofac/downloads/sdn.csv",
-        "us.cisa_kev": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+        "us.cisa_kev": "https://raw.githubusercontent.com/cisagov/kev-data/main/known_exploited_vulnerabilities.json",
         "ieee.oui": "https://standards-oui.ieee.org/oui/oui.csv",
         "tor.exits": "https://check.torproject.org/torbulkexitlist"}
+MIN_ROWS = {"kev": 1000, "sdn": 5000, "tor": 200, "oui": 10000}     # far below today's sizes: less is a truncated file
 SDN_KIND = {"vessel": "nave", "aircraft": "aeromobile", "": "ente"}
 
 
@@ -38,6 +45,40 @@ def next_state(state, request, result, today=None):
 
 def parse(data: bytes, meta: dict):
     return iter(())
+
+
+def _is_ip(x):
+    try:
+        ipaddress.ip_address(x)
+        return True
+    except ValueError:
+        return False
+
+
+def usable(data) -> bool:
+    """Is this payload one of the registers, whole? (used by the API and the pipeline; never raises)"""
+    if not data:
+        return False
+    head = data[:200].lstrip(b"\xef\xbb\xbf \r\n")
+    if head.startswith(b"{"):
+        try:
+            v = json.loads(data.decode("utf-8")).get("vulnerabilities")
+            return isinstance(v, list) and len(v) >= MIN_ROWS["kev"] and all(isinstance(x, dict) and x.get("cveID") for x in v)
+        except ValueError:
+            return False
+    if head.startswith(b"<"):
+        return False
+    if head.startswith(b"Registry,Assignment"):
+        return data.count(b"MA-L,") >= MIN_ROWS["oui"]
+    lines = [x.strip() for x in data.decode("latin-1").split("\n") if x.strip(" \t\r\x1a") and not x.startswith("#")]
+    if lines and _is_ip(lines[0]):
+        return len(lines) >= MIN_ROWS["tor"] and all(map(_is_ip, lines))
+    try:
+        rows = [r for r in csv.reader(lines) if r]
+    except csv.Error:
+        return False
+    good = sum(len(r) >= 12 and r[0].strip().isdigit() for r in rows)      # one odd line never refuses the whole list
+    return good >= MIN_ROWS["sdn"] and good >= 0.99 * len(rows)
 
 
 def _v(x):

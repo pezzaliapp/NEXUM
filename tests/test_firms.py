@@ -322,7 +322,7 @@ def test_a_table_of_one_source_answers_as_before(world):
 # ── the pipeline ─────────────────────────────────────────────────────────────
 def test_firms_in_the_daily_publish_only_one_source_per_satellite():
     assert "nasa.firms" not in pipe.PHASE1 and "nasa.firms.noaa20" not in pipe.PHASE1
-    assert pipe.PUBLISH_ONLY == ("celestrak.gp", "nasa.firms", "nasa.firms.noaa20")
+    assert pipe.PUBLISH_ONLY == ("celestrak.gp", "nasa.firms", "nasa.firms.noaa20", *pipe.REGISTERS)
     for s in ("nasa.firms", "nasa.firms.noaa20"):
         assert s not in pipe.RUNNERS and s not in pipe.MODES                       # the Core's own fetch, incremental
 

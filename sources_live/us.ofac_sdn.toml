@@ -22,14 +22,14 @@ auth = "none"
 allowed_hosts = ["www.treasury.gov", "wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com"]
 
 [politeness]
-min_interval_s = 86400
+min_interval_s = 43200   # asked once a day; 12 h, so a late run never makes the next day's one skip it
 max_rps = 0.1
 conditional_get = true
 respect_retry_after = true
 
 [updates]
 mode = "bulk"
-min_poll_interval_s = 86400
+min_poll_interval_s = 43200
 
 [options]
 published_table = "sanctions"

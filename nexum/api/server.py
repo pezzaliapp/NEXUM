@@ -401,9 +401,14 @@ class Service:
             raise ApiError(500, "internal", f"table {name!r}: its sources use different connectors")
         mod = importlib.import_module(src.connector)
         conn = sqlite3.connect(pathlib.Path(self.cfg.db_path).resolve().as_uri() + "?mode=ro", uri=True)
-        latest = []
+        latest, refused = [], False
         try:
             for s in srcs:
+                if getattr(mod, "SAY_REFUSED", False):
+                    # the source's last answer was not the data (its health is "ok" all the same): the table says so
+                    r = conn.execute("SELECT r.sha256 FROM fetch_log f JOIN raw_record r ON r.raw_id=f.raw_id WHERE f.source_id=? "
+                                     "AND f.error IS NULL ORDER BY f.requested_ms DESC LIMIT 1", (s.id,)).fetchone()
+                    refused = refused or bool(r and not mod.usable(self.raw.store.get(r[0])))
                 if hasattr(mod, "usable"):
                     # a connector that can tell a usable payload (usable(bytes)): each resource's newest USABLE one, so an
                     # answer that is not the data (a 200 with an error text) never replaces the last good payload; a
@@ -430,6 +435,8 @@ class Service:
         data = {"table": name, "source_id": src.id, "fields": t["fields"], "rows": t["rows"], "notes": t.get("notes"),
                 "fetched_ms": max((f for _k, _s, f, _u in latest), default=None),
                 "attribution": " · ".join(dict.fromkeys(s.attribution for s in srcs)), "license_id": src.license_id}
+        if refused:
+            data["last_answer_refused"] = True
         if len(srcs) > 1:
             data["source_ids"] = [s.id for s in srcs]
         return {"data": data, "lod": "refs", "total": len(t["rows"]), "returned": len(t["rows"]), "truncated": False,

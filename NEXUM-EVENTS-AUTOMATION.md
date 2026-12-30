@@ -38,6 +38,17 @@ main's newest commit. Now the two are separate.
 by mistake, not against someone who can push to `main` and rewrite the guard (today the author alone). Repository
 variables and secrets are configuration outside git: changing them stays the author's act.
 
+## Public registers (2026-12-30)
+
+CISA KEV, OFAC SDN and the Tor exit list were fetched once (4 October) and never again: no job asked them. The **daily
+publish** now does (`REGISTERS`), one file each, no key, no cost. They are tables: no object, event or search entry.
+
+- An answer that is not the register (error page with status 200, truncated file) **never replaces the last good one**
+  (`registers.usable`); the source is `failed` in the report and signalled like any other; the publish goes on.
+- The interface says the day of the list and warns when it is older than **48 hours**, suspended or not updated. With an
+  old list the Tor lookup never answers a plain "sì" or "no".
+- `ieee.oui` stays as it is: a reference register, refreshed by hand.
+
 ## USGS: deleted and merged events (2026-10-30)
 
 The 7-day feed never says that USGS deleted an event or merged a preliminary solution into another: PTWC

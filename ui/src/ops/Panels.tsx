@@ -31,6 +31,8 @@ import { filterNews, isConfirmed, nationGroups } from "./newsmap";
 import type { NewsFilter } from "./state";
 import { staleDays } from "../lib/freshness";
 import { hotNote, hotSourcesNote } from "../lib/hotspots";
+import { registerState, torAnswer } from "../lib/registers";
+import { dayLabel } from "../lib/period";
 import { ageOf as obsAge } from "../lib/age";
 import { familyColor, familyLabel, groupOf, GROUPS, loadOrbits, OBSERVERS, orbitDetail } from "./orbits";
 import { epochAgeDays } from "./satgeo";
@@ -613,6 +615,7 @@ function RegistersPanel() {
   const [tab, setTab] = useState<RegTab>("sanctions");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<number | null>(null);
+  const status = useStore((s) => s.status);
   useEffect(() => setOpen(null), [tab, q]);
   const t = useRemote<any>(`reg-${tab}`, () => tab === "inform"
     ? getJSON(RR.inform).then((rows: any[]) => ({ data: { tab: "inform", rows: rows.map((r) => ({ iso3: r.Iso3, score: r.IndicatorScore })).sort((a, b) => b.score - a.score) } }))
@@ -623,6 +626,7 @@ function RegistersPanel() {
       return { ...r, data: { ...r.data, tab, rows: (r.data.rows as any[]).map((row) => Object.fromEntries(f.map((k, i) => [k, row[i]]))) } }; }));
   // the rows of the register on screen only (while another one loads, the previous one's rows are not shown)
   const d: any = (t.data as any)?.data?.tab === tab ? (t.data as any).data : null;
+  const reg = d?.source_id ? registerState(d, status?.sources, staleDays) : null;   // the registers NEXUM publishes
   const low = q.trim().toLowerCase();
   const rows = ((d?.rows ?? []) as Record<string, any>[]).filter((r) => !low || Object.values(r).some((v) => typeof v === "string" && v.toLowerCase().includes(low))).slice(0, 80);
   const line = (r: Record<string, any>) => tab === "hacks"
@@ -636,7 +640,8 @@ function RegistersPanel() {
         {k === "sanctions" ? RR.sanctionsTitle : k === "kev" ? RR.kevTitle : k === "inform" ? RR.informTitle : RR.hacksTitle}</button>)}</div>
       <input type="search" value={q} placeholder="Cerca nome, programma, prodotto…" onChange={(e) => setQ(e.target.value)} data-testid="ops-reg-q" />
       <Err e={t.error} />
-      {d && <p className="xs dim">{(d.rows?.length ?? 0).toLocaleString("it-IT")} voci{d.fetched_ms ? ` · aggiornato ${fmtTime(d.fetched_ms)}` : ""}{d.notes?.catalog_version ? ` · catalogo ${d.notes.catalog_version}` : ""} · tocca una voce per il dettaglio</p>}
+      {d && <p className="xs dim">{(d.rows?.length ?? 0).toLocaleString("it-IT")} voci{reg?.asOfMs ? ` · aggiornato al ${dayLabel(reg.asOfMs)}` : ""}{d.notes?.catalog_version ? ` · catalogo ${d.notes.catalog_version}` : ""} · tocca una voce per il dettaglio</p>}
+      {reg?.warn && <p className="xs warn" role="status" data-testid="ops-reg-stale">Attenzione, {reg.warn}.</p>}
       {open != null && rows[open] && <RegDetail tab={tab} r={rows[open]} onClose={() => setOpen(null)} />}
       <ul className="ops-list" data-testid="ops-reg-list">{rows.map((r, i) => (
         <li key={i} className="xs"><button type="button" className="ops-reg-row" aria-pressed={open === i} data-testid="ops-reg-row" onClick={() => setOpen(open === i ? null : i)}>{line(r)}</button></li>))}</ul>
@@ -1463,6 +1468,7 @@ function NetPanel() {
   const [kind, setKind] = useState<NetKind>("dns");
   const [out, setOut] = useState<{ kind: NetKind; q: string; at: number; data?: any; error?: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const status = useStore((s) => s.status);
   const N = OPS.net;
   const spec = NET_SPEC[kind];
   const v = q.trim().toLowerCase();
@@ -1491,7 +1497,9 @@ function NetPanel() {
         const hit = (t.data.rows as [string, string][]).find((r) => r[0] === pre);
         data = { prefisso: pre, organizzazione: hit?.[1] ?? "non assegnato nel registro MA-L" }; }
       else if (kind === "tor") { const t = await call<any>("/tables/torexits", undefined, { channel: "tor" });
-        data = { indirizzo: v, "uscita Tor nota": (t.data.rows as [string][]).some((r) => r[0] === v) ? "sì" : "no", elenco: `${t.data.rows.length} uscite note` }; }
+        const reg = registerState(t.data, status?.sources, staleDays);
+        data = { indirizzo: v, "uscita Tor nota": torAnswer((t.data.rows as [string][]).some((r) => r[0] === v), reg),
+          elenco: `${t.data.rows.length} uscite note${reg.asOfMs ? ` · aggiornato al ${dayLabel(reg.asOfMs)}` : ""}`, ...(reg.warn ? { attenzione: reg.warn } : {}) }; }
       else if (kind === "internetdb") { const d = await getJSON(N.internetdb.replace("{q}", encodeURIComponent(v)));
         data = { indirizzo: d.ip, porte: d.ports, "nomi host": d.hostnames, CPE: d.cpes, etichette: d.tags, [OPS.net.internetdbVulnsLabel]: d.vulns }; }
       setOut({ kind, q: v, at, data });
