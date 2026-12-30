@@ -12,6 +12,7 @@ vocabulary: `vocab_live/`; rules: `rules_live/`.
 | Source | Domains | Licence | Declared filters |
 |---|---|---|---|
 | NASA EONET v3 (`eonet.gsfc.nasa.gov`) | volcanic activity, wildfires, severe storms, floods, landslides | NASA open data (US Gov public domain); upstream reports as linked by EONET | categories used: 5 of 13 (the others add numbers, not connections); wildfires with a reported area < 1,000 acres; **items reported only by GDACS** (see below); invalid coordinates (e.g. latitude/longitude swapped at the source) are dropped, never guessed; a storm is placed at its point of maximum intensity (track kept as property) |
+| GEOFON bulletin, GFZ Potsdam (`geofon.gfz.de/fdsnws/event/1`) | second, independent source for the earthquakes; table `quakes2`, compared in the browser, never events | CC BY 4.0 | M ≥ 4.3 from 2026, M ≥ 5.2 for 2015–2025; same earthquake = within 16 s and 100 km. Chosen instead of EMSC (its robots.txt excludes automatic queries; it also relays USGS solutions) |
 | NOAA NCEI Natural Hazards (`www.ngdc.noaa.gov/hazel`) | volcanoes (with Smithsonian volcano numbers), significant eruptions, tsunamis, significant earthquakes with impact (deaths, damage) | US Gov public domain; citation NOAA NCEI/WDS | events from 2012 (the period of the world) |
 | Natural Earth populated places 1:10m (`naciscdn.org`) | cities and towns with population | public domain | — |
 | NGA World Port Index, Pub. 150 (`msi.nga.mil`) | ports | US Gov public domain ("Approved for Public Release") | — |

@@ -1,0 +1,19 @@
+{
+ "_doc": "A SECOND SOURCE (2026-12-30). For the event types listed: the published table of a second source that determines the same events by itself, compared in the browser with the event on screen (lib/secondsource.ts). Earthquakes: USGS against the GEOFON bulletin (GFZ Potsdam). Same earthquake = origin times within 16 s and epicentres within 100 km. Measured on November 2026: 147 of the 155 USGS earthquakes of M >= 5 are found (95%), 231 of the 409 of M 4.5-4.9; typical differences 1 s and 12 km. So an absence never means that the earthquake is false, and it is never presented so. settleHours: the bulletin needs some time, an earthquake that close to the download is not judged yet.",
+ "seismic.earthquake": {
+  "table": "quakes2",
+  "property": "magnitude",
+  "maxSeconds": 16,
+  "maxKm": 100,
+  "settleHours": 3,
+  "page": "https://geofon.gfz.de/eqinfo/event.php?id={v}",
+  "title": "Seconda fonte",
+  "titleConfirmed": "Confermato da 2 fonti indipendenti",
+  "confirmed": "USGS e GEOFON (GFZ Potsdam). GEOFON: {value}epicentro a {km} km, orario a {seconds} s da USGS.",
+  "value": "magnitudo {v}, ",
+  "absent": "Solo USGS: non trovato nel bollettino GEOFON. Non è una smentita: sotto magnitudo 5 ne mancano molti.",
+  "pending": "Troppo recente: il confronto con GEOFON arriva con uno dei prossimi aggiornamenti.",
+  "outside": "Non confrontato: fuori dal periodo o dalla magnitudo scaricati da GEOFON.",
+  "error": "Seconda fonte (GEOFON) non disponibile ora."
+ }
+}

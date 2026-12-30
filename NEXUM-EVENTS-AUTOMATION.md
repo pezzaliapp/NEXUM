@@ -49,6 +49,13 @@ publish** now does (`REGISTERS`), one file each, no key, no cost. They are table
   old list the Tor lookup never answers a plain "sì" or "no".
 - `ieee.oui` stays as it is: a reference register, refreshed by hand.
 
+## Second source for earthquakes (2026-12-30)
+
+`gfz.geofon` (daily publish only, no key, no cost): the open month every day, the closed windows once, at most 12 a run,
+so the comparison back to 2015 is complete after a few publishes. A table (`quakes2`): it adds no event and no search
+entry, and changes no confidence. The card of an earthquake says "Confermato da 2 fonti indipendenti", "Solo USGS",
+"Troppo recente" or "Non confrontato"; an absence is never presented as a denial.
+
 ## USGS: deleted and merged events (2026-10-30)
 
 The 7-day feed never says that USGS deleted an event or merged a preliminary solution into another: PTWC

@@ -61,7 +61,10 @@ PHASE1 = ("usgs.earthquakes", "nasa.eonet", "cems.rapid_mapping")
 # Once a day, one file each, no key, through the Core's own fetch: tables only (no object, no event, no search entry).
 # An answer that is not the register keeps the last good one in the table and is signalled (unusable_payloads).
 REGISTERS = ("us.cisa_kev", "us.ofac_sdn", "tor.exits")
-PUBLISH_ONLY = ("celestrak.gp", "nasa.firms", "nasa.firms.noaa20", *REGISTERS)
+# SECOND SOURCE FOR EARTHQUAKES (2026-12-30): the GEOFON bulletin (GFZ), a table only: it confirms the earthquakes of USGS
+GEOFON = "gfz.geofon"
+PUBLISH_ONLY = ("celestrak.gp", "nasa.firms", "nasa.firms.noaa20", *REGISTERS, GEOFON)
+CHECKED = {**dict.fromkeys(REGISTERS, "connectors.registers"), GEOFON: "connectors.geofon_events"}   # usable(bytes)
 RUNNERS = {"celestrak.gp": pathlib.Path(__file__).resolve().parent / "orbits.py"}
 # USGS: the current year's FDSN window (M ≥ 5.5, one request) closes any gap the 7-day feed cannot reach, then the feed
 MODES = {"usgs.earthquakes": ("backfill", "incremental")}
@@ -384,19 +387,26 @@ def _fetch_errors(source, summary):
 
 
 def unusable_payloads(db, sources) -> list:
-    """The registers whose latest answer (HTTP 200) is not the register: the health says "ok", the table keeps the last
-    good file. Read from the fetch log: a payload already known writes no new raw record."""
+    """The sources of CHECKED whose latest run brought an answer (HTTP 2xx) that is not their data: the health says "ok",
+    the table keeps the last good file. Read from the fetch log (a payload already known writes no new raw record): the
+    last answer of every resource asked in the six hours up to the source's last one."""
     if str(ROOT) not in sys.path:           # run as a script, only this file's own folder is on the path
         sys.path.insert(0, str(ROOT))
-    from connectors import registers
+    import importlib
     from nexum.core.raw import RawStore
     store, bad = RawStore(LIVE / "raw"), []
     with ro(db) as c:
         for s in sources:
-            r = c.execute("SELECT r.sha256 FROM fetch_log f JOIN raw_record r ON r.raw_id = f.raw_id "
-                          "WHERE f.source_id=? AND f.error IS NULL ORDER BY f.requested_ms DESC LIMIT 1", (s,)).fetchone()
-            if r and not registers.usable(store.get(r[0])):
-                bad.append(s)
+            usable, last, seen = importlib.import_module(CHECKED[s]).usable, None, set()
+            for key, sha, t in c.execute("SELECT f.resource_key, r.sha256, f.requested_ms FROM fetch_log f JOIN raw_record r ON "
+                                         "r.raw_id = f.raw_id WHERE f.source_id=? AND f.error IS NULL ORDER BY f.requested_ms DESC", (s,)):
+                last = last or t
+                if t < last - 6 * 3_600_000:
+                    break
+                if key not in seen and not usable(store.get(sha)):
+                    bad.append(s)
+                    break
+                seen.add(key)
     return bad
 
 
@@ -533,9 +543,9 @@ def run(a) -> int:
         for s in allow:
             if health.get(s) == "suspended":
                 acq[s]["status"] = "suspended"
-        for s in unusable_payloads(db, [s for s in allow if s in REGISTERS]):
+        for s in unusable_payloads(db, [s for s in allow if s in CHECKED]):
             if acq[s]["status"] != "suspended":
-                acq[s].update(status="failed", error="the last answer is not the register: the last good file is kept")
+                acq[s].update(status="failed", error="the last answer is not the source's data: the last good file is kept")
         rep["phases"]["acquisition"] = acq
         attention = {s: v["status"] for s, v in acq.items() if v["status"] in ("failed", "suspended")}
         if attention:                       # the run goes on with the other sources; the workflow signals this file

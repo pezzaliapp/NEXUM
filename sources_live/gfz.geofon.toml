@@ -1,0 +1,36 @@
+id = "gfz.geofon"
+name = "GEOFON — earthquake bulletin (GFZ Potsdam)"
+owner = "GFZ Helmholtz Centre for Geosciences"
+verdict = "adopt"
+reliability_tier = "T1"
+verified_at = "2026-12-30"
+independence_group = "gfz"
+connector = "connectors.geofon_events"
+
+# SECOND SOURCE FOR EARTHQUAKES (2026-12-30): GEOFON locates earthquakes by itself, so it can confirm one of USGS. Only a
+# table (GET /tables/quakes2) the browser compares with the earthquake on screen: never a NEXUM event, never a search
+# entry. Chosen instead of EMSC, whose robots.txt excludes automatic queries and which also relays USGS solutions.
+[license]
+id = "CC-BY-4.0"
+url = "https://geofon.gfz.de/eqinfo/faq/"
+attribution = "GEOFON program, GFZ Helmholtz Centre for Geosciences, using data from the GEVN partner networks (CC BY 4.0)"
+redistribution = "allowed_with_attribution"
+commercial_use = "allowed"
+
+[access]
+type = "csv"
+auth = "none"
+allowed_hosts = ["geofon.gfz.de"]
+
+[politeness]
+min_interval_s = 43200
+max_rps = 0.2
+conditional_get = true
+respect_retry_after = true
+
+[updates]
+mode = "poll"
+min_poll_interval_s = 43200
+
+[options]
+published_table = "quakes2"

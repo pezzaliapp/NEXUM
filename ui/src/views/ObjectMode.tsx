@@ -21,6 +21,7 @@ import { clearNameOf } from "../components/SearchBox";
 import { PlaceNews } from "../components/PlaceNews";
 import { EpisodeContext, EpisodeRecord } from "../components/Episode";
 import NEWS_UI from "../config/publicorder.json";
+import SECOND from "../config/secondsource.json";
 const PlaceView = lazyStale(() => import("./PlaceView").then((m) => ({ default: m.PlaceView })));
 const ImageryBlock = lazyStale(() => import("../components/Imagery").then((m) => ({ default: m.ImageryBlock })));
 const PlaceWebcams = lazyStale(() => import("../components/Imagery").then((m) => ({ default: m.PlaceWebcams })));
@@ -32,6 +33,7 @@ import { usePeriodName } from "../components/Period";
 import { typeLabelOf, useSummaries } from "../components/Highlights";
 import { fmtValue, sentence, summaryOf } from "../lib/summary";
 import { isSheet, isTouch } from "../lib/layers";
+const SecondSource = lazyStale(() => import("../components/SecondSource").then((m) => ({ default: m.SecondSource })));
 const LocalTime = lazyStale(() => import("../components/LocalTime"));
 const CamViewer = lazyStale(() => import("../components/CamViewer"));
 
@@ -106,6 +108,9 @@ export function ObjectMode({ id }: { id: string }) {
         {/* a camera (vocabulary hint "media"): the viewer of THIS camera, first; other cameras only after it, apart */}
         {d?.properties && types.get(e?.type ?? "")?.media && <Suspense fallback={<p className="xs dim conn-pad">{S.loading}</p>}><CamViewer id={id} props={d.properties} /></Suspense>}
         {ctx.data && e?.kind !== "insight" && <Facts id={id} d={d} data={ctx.data.data} />}
+        {/* does a second, independent source have this event? (config secondsource.json; never for one its source withdrew) */}
+        {e?.kind === "event" && e.type in SECOND && d?.status !== "retracted" && d?.t_start_ms != null && d?.geometry?.type === "Point" && <Suspense fallback={null}>
+          <SecondSource type={e.type} t={d.t_start_ms} lon={d.geometry.coordinates[0]} lat={d.geometry.coordinates[1]} properties={d.properties} /></Suspense>}
         {episode && d && <EpisodeRecord d={d} />}
         {/* the latest observations the source published (vocabulary hint "latest"), read when the card opens */}
         {d && types.get(e?.type ?? "")?.latest && <LatestObs id={id} d={d} />}
