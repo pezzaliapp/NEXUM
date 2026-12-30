@@ -6,6 +6,9 @@ import dataclasses
 import http.server
 import importlib.util
 import json
+import os
+import subprocess
+import sys
 import threading
 import types
 
@@ -90,7 +93,7 @@ def world(tmp_path, monkeypatch):
         svc = types.SimpleNamespace(sources=srcs, cfg=types.SimpleNamespace(db_path=str(tmp_path / "nexum.db")),
                                     raw=types.SimpleNamespace(store=raw))
         return Service.published_table(svc, TABLE[s])["data"]
-    yield types.SimpleNamespace(day=day, table=table, refused=lambda: pipe.unusable_payloads(tmp_path / "nexum.db", pipe.REGISTERS))
+    yield types.SimpleNamespace(dir=tmp_path, day=day, table=table, refused=lambda: pipe.unusable_payloads(tmp_path / "nexum.db", pipe.REGISTERS))
     srv.shutdown()
     srv.server_close()
 
@@ -144,3 +147,18 @@ def test_one_register_failing_never_stops_the_others(world):
     out = world.day()
     assert "HTTP 403" in out[KEV]["raised"] and out[SDN]["requests"] == out[TOR]["requests"] == 1
     assert len(world.table(KEV)["rows"]) == 1200 and world.table(TOR)["rows"][0][0].startswith("12.")
+
+
+def test_the_check_works_when_the_pipeline_is_run_as_a_script(world):
+    """As on GitHub: python3 .github/nexum-events/pipeline.py has its own folder on the path, not the project's
+    (the first preview, 2026-12-30, stopped with "No module named 'connectors'")."""
+    world.day()
+    Handler.body[TOR] = HTML
+    world.day()
+    folder = ROOT / ".github" / "nexum-events"
+    code = ("import sys, pathlib; sys.path[0] = sys.argv[1]; import pipeline as p; d = pathlib.Path(sys.argv[2]); p.LIVE = d; "
+            "print(p.unusable_payloads(d / 'nexum.db', p.REGISTERS))")
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    r = subprocess.run([sys.executable, "-c", code, str(folder), str(world.dir)], cwd=world.dir, env=env, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == "['tor.exits']"

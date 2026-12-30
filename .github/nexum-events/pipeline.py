@@ -386,6 +386,8 @@ def _fetch_errors(source, summary):
 def unusable_payloads(db, sources) -> list:
     """The registers whose latest answer (HTTP 200) is not the register: the health says "ok", the table keeps the last
     good file. Read from the fetch log: a payload already known writes no new raw record."""
+    if str(ROOT) not in sys.path:           # run as a script, only this file's own folder is on the path
+        sys.path.insert(0, str(ROOT))
     from connectors import registers
     from nexum.core.raw import RawStore
     store, bad = RawStore(LIVE / "raw"), []
