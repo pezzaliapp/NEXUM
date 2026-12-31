@@ -729,6 +729,11 @@ pre.raw { font: 11px/1.4 var(--mono); background: var(--bg); border: 1px solid v
 .cmp td.num { text-align: right; white-space: nowrap; } .cmp tr.on td { background: var(--accent-dim); }
 .cmp-scroll { max-height: 320px; overflow-y: auto; } .cmp-q { width: 100%; margin: 6px 0; box-sizing: border-box; }
 .hl-changes-fold > summary { cursor: pointer; }
+.recent { margin-top: 10px; }
+.recent > summary .hl-h { margin: 0; }
+.recent-line { display: block; margin-top: 2px; }
+.recent > .seg { margin-top: 8px; }
+.recent-row { padding: 5px 4px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 
 /* webcam coverage of the integrated sources (2026-10-04) */
 .cov { font-weight: 600; }

@@ -1,0 +1,12 @@
+{
+ "_doc": "WHAT CHANGED LATELY (2026-12-31, GET /recent-changes): how to show the rows a published table gained, by table. {x} is a field of the row; page: the public page of one row.",
+ "kev": {
+  "label": "Falle software sfruttate attivamente (CISA)",
+  "short": "falle software",
+  "title": "{vendor} {product}",
+  "text": "{name}",
+  "id": "id",
+  "date": "added",
+  "page": "https://www.cve.org/CVERecord?id={id}"
+ }
+}

@@ -16,6 +16,7 @@ import { ErrorNote, useFetch } from "./common";
 import { Freshness } from "./Period";
 import { EventsCoverage } from "./EventsCoverage";
 import { PublishedLine } from "./WebNotes";
+import { Recent } from "./Recent";
 
 export const typeLabelOf = (t: string) => store.get().types.get(t)?.label ?? t.replace(/[._]/g, " ");
 
@@ -55,10 +56,10 @@ export function Discovery({ id, compact = false }: { id: string; compact?: boole
 }
 
 /** An event: what (type) and its headline fact, its name, when; the line opens it. */
-export function EventLine({ id, h }: { id: string; h?: any[] }) {
+export function EventLine({ id, h, text }: { id: string; h?: any[]; text?: string }) {
   const e = store.entity(id);
   const t = store.get().types.get(e?.type ?? "");
-  const fact = head(h as any);
+  const fact = text ?? head(h as any);
   return (
     <li className="disc">
       <button type="button" className="disc-btn" data-ref={id} onClick={() => store.select(id, "highlights")}>
@@ -84,6 +85,7 @@ export function Highlights() {
       <div className="hl-head"><strong>{S.hl.title}</strong><Freshness className="xs dim" /></div>
       <PublishedLine />
       <EventsCoverage />
+      <Recent />
       {d.recent.length > 0 && <><div className="hl-h">{S.hl.recent}</div>
         <ul className="hl-list" data-testid="hl-recent">{d.recent.map((r: any) => <EventLine key={r.$ref} id={r.$ref} h={r.head} />)}</ul></>}
       {d.strongest.length > 0 && <><div className="hl-h">{S.hl.strongest}</div>

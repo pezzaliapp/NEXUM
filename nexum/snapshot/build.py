@@ -333,7 +333,7 @@ class Builder:
     # global documents (exact service responses)
     def globals(self):
         for name in ("status", "types", "sources", "highlights", "insight-summaries", "observations", "tenures",
-                     "indicators-catalog", "security", "event-webcams", "places-index"):
+                     "indicators-catalog", "security", "event-webcams", "places-index", "recent-changes"):
             st, body = self.ls.get(f"/{name}")
             assert st == 200, (name, body)
             write_json(self.stage / "api" / f"{name}.json", body)

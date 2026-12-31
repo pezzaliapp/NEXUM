@@ -56,6 +56,15 @@ so the comparison back to 2015 is complete after a few publishes. A table (`quak
 entry, and changes no confidence. The card of an earthquake says "Confermato da 2 fonti indipendenti", "Solo USGS",
 "Troppo recente" or "Non confrontato"; an absence is never presented as a denial.
 
+## What changed lately (2026-12-31)
+
+`GET /recent-changes` (a global document of the snapshot) feeds "Cosa è cambiato" on the home panel: the events new,
+updated or withdrawn and the rows CISA KEV gained, over the 24 hours and the 7 days before the world last received data.
+Fixed rules on the Core's change log, claims and statuses; no AI, no request, no cost. An event that began more than 30
+days before being received is counted apart, never shown as new; an update is said only when a headline value differs at
+the digits shown. Another register can be added with its registry option `dated_field` and its words in
+`ui/src/config/recent.json`.
+
 ## USGS: deleted and merged events (2026-10-30)
 
 The 7-day feed never says that USGS deleted an event or merged a preliminary solution into another: PTWC

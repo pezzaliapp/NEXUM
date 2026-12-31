@@ -33,3 +33,4 @@ min_poll_interval_s = 43200
 
 [options]
 published_table = "kev"
+dated_field = "added"          # the day CISA added each entry: GET /recent-changes says the latest ones

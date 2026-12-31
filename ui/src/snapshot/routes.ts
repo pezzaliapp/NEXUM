@@ -274,7 +274,7 @@ export class SnapshotApi {
       if (method === "GET" && (path === "/api/v1/status" || path === "/api/v1/types" || path === "/api/v1/sources" ||
         path === "/api/v1/highlights" || path === "/api/v1/insight-summaries" || path === "/api/v1/observations" || path === "/api/v1/tenures" ||
         path === "/api/v1/indicators-catalog" || path === "/api/v1/security" ||
-        path === "/api/v1/event-webcams" || path === "/api/v1/places-index"))
+        path === "/api/v1/event-webcams" || path === "/api/v1/recent-changes" || path === "/api/v1/places-index"))
         return { status: 200, body: await this.static(`api/${path.slice(8)}.json`) };
       const tm = path.match(/^\/api\/v1\/tables\/([a-z][a-z0-9_]{0,40})$/);
       if (tm && method === "GET") return { status: 200, body: await this.static(`api/tables/${tm[1]}.json`) };

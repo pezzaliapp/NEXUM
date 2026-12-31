@@ -274,7 +274,7 @@ def build_cases(ls: LocalService, scale: int = 1):
             C.add("bundle", f"/entities/{e}/timeline/step", {"dir": "prev"})
     C.add("bundle", "/entities/" + ev_ids[0] + "/timeline/step", {"dir": "sideways"})
     C.add("bundle", "/context/evt_doesnotexist")
-    for name in ("status", "types", "sources", "highlights", "insight-summaries", "observations", "tenures"):
+    for name in ("status", "types", "sources", "highlights", "insight-summaries", "observations", "tenures", "recent-changes"):
         C.add("global", f"/{name}")
     C.add("global", "/nothing/here")
     for raw_id, loc in rnd.sample([tuple(r) for r in c.execute("SELECT raw_id, raw_locator FROM record ORDER BY record_id")],

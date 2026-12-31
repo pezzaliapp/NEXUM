@@ -444,6 +444,25 @@ class Service:
                 "sources": [{"source_id": s.id, "attribution": s.attribution, "license_id": s.license_id} for s in srcs],
                 "world_version": None, "as_of": {}, "timing_ms": 0}
 
+    def dated_rows(self, end_ms):
+        """The rows lately added to the published tables whose source says on which day it added each one (registry
+        option "dated_field", an ISO day): per window the first day counted, how many, and the first RECENT_N."""
+        out = []
+        for s in sorted(self.sources.values(), key=lambda s: s.id):
+            field, name = (s.options or {}).get("dated_field"), (s.options or {}).get("published_table")
+            if not field or not name or end_ms is None:
+                continue
+            d = self.published_table(name)["data"]
+            if field not in d["fields"]:                    # nothing received yet
+                continue
+            i, windows = d["fields"].index(field), {}
+            for days in RECENT_DAYS:
+                since = time.strftime("%Y-%m-%d", time.gmtime(end_ms / 1000 - days * 86400))
+                rows = sorted((r for r in d["rows"] if (r[i] or "") >= since), key=lambda r: r[i], reverse=True)
+                windows[str(days)] = {"since": since, "n": len(rows), "rows": rows[:RECENT_N]}
+            out.append({"table": name, "source_id": s.id, "attribution": d["attribution"], "fields": d["fields"], "windows": windows})
+        return out
+
     def close(self):
         for w in self._all:
             if isinstance(w, ProcWorker):
@@ -540,6 +559,11 @@ class Service:
         @route("GET", "/highlights", 8000)   # computed once per world version (offices, observations): cached after
         def highlights(w, m, p, body):
             return api_op(w, "highlights"), {}
+
+        @route("GET", "/recent-changes", 8000)   # what the sources added, updated or withdrew lately (2026-12-31)
+        def recent_changes(w, m, p, body):
+            r = api_op(w, "recent_changes")
+            return {**r, "data": {**r["data"], "tables": self.dated_rows(r["data"]["end_ms"])}}, {}
 
         @route("GET", "/observations", 8000)
         def observations(w, m, p, body):
@@ -1727,6 +1751,84 @@ def _members_by_place(conn, t, rp, m):
     return best
 
 
+RECENT_DAYS, RECENT_N, RECENT_LATE_DAYS = (1, 7), 8, 30
+
+
+def recent_changes_of(q):
+    """WHAT CHANGED LATELY (2026-12-31), from the Core's own change log, claims and statuses — fixed rules, nothing
+    inferred. The windows (RECENT_DAYS) end when the world last received data. Per window, events only:
+      · new: received in it for the first time; one that began more than RECENT_LATE_DAYS before being received is counted
+        apart (late: old news that arrived now, never shown as new);
+      · updated: already known, and a headline fact (the vocabulary's display hints, at the digits shown) differs from the
+        one known when the window began: the two values are given;
+      · withdrawn: its source deleted it or merged it into another."""
+    import time as _t
+    t0 = _t.perf_counter()
+    conn, end = q.conn, data_received_of(q)
+    if end is None:
+        return q._envelope({"end_ms": None, "windows": {}}, t0, Budget.of(None), lod="refs")
+    hints = _hints(conn)
+    touched = conn.execute(
+        "SELECT entity_id, MIN(CASE WHEN op='insert' THEN at_ms END) AS ins, MAX(at_ms) AS last FROM change_log "
+        "WHERE entity_kind='event' AND at_ms > ? AND at_ms <= ? GROUP BY entity_id ORDER BY entity_id",
+        (end - max(RECENT_DAYS) * 86_400_000, end)).fetchall()
+    rows = [(r, t["ins"], t["last"]) for t in touched
+            for r in conn.execute("SELECT * FROM event WHERE event_id=?", (t["entity_id"],))]
+
+    def shown(v, digits):
+        return round(v, digits) if digits is not None and isinstance(v, (int, float)) and not isinstance(v, bool) else v
+
+    def revised(r, start):
+        """The first headline fact that differs from the one known at `start`: [then, now], each as _head gives it."""
+        props = json.loads(r["props_json"] or "{}")
+        for h in hints.get(r["type"], ("", {}))[1].get("headline", []):
+            p, dg, now = h["property"], h.get("digits"), props.get(h["property"])
+            was = conn.execute(
+                "SELECT c.value_json FROM claim c LEFT JOIN claim n ON n.subject_id=c.subject_id AND n.property=c.property "
+                "AND n.claim_id=c.superseded_by WHERE c.subject_id=? AND c.property=? AND c.recorded_at_ms<=? "
+                "AND (c.superseded_by IS NULL OR n.recorded_at_ms>?) ORDER BY c.recorded_at_ms DESC, c.claim_id LIMIT 1",
+                (r["event_id"], p, start, start)).fetchone()
+            then = json.loads(was[0]) if was else None
+            if now is not None and then is not None and shown(then, dg) != shown(now, dg):
+                return [[h.get("prefix", ""), v, h.get("suffix", ""), dg] for v in (then, now)]
+        return None
+
+    def ref(r, **more):
+        return {**q._ref_min("event", r), "head": _head(json.loads(r["props_json"] or "{}"), hints.get(r["type"], ("", {}))[1]), **more}
+
+    def strongest(xs):
+        return sorted(xs, key=lambda x: (-(x[0]["severity"] or 0), -(x[0]["t_start_ms"] or 0), x[0]["event_id"]))[:RECENT_N]
+
+    windows = {}
+    for days in RECENT_DAYS:
+        start = end - days * 86_400_000
+        new, late, updated, withdrawn, types = [], 0, [], [], {}
+        for r, ins, last in rows:
+            if last <= start:
+                continue
+            fresh = ins is not None and ins > start
+            if r["status"] == "retracted":
+                if (r["recorded_at_ms"] or 0) > start:
+                    withdrawn.append((r, None))
+            elif fresh and r["t_start_ms"] is not None and r["t_start_ms"] < ins - RECENT_LATE_DAYS * 86_400_000:
+                late += 1
+            elif fresh:
+                new.append((r, None))
+                types[r["type"]] = types.get(r["type"], 0) + 1
+            else:
+                ch = revised(r, start)
+                if ch:
+                    updated.append((r, ch))
+        withdrawn.sort(key=lambda x: (-x[0]["recorded_at_ms"], x[0]["event_id"]))
+        windows[str(days)] = {
+            "start_ms": start,
+            "new": {"n": len(new), "late": late, "types": sorted(types.items(), key=lambda x: (-x[1], x[0])),
+                    "items": [ref(r) for r, _ in strongest(new)]},
+            "updated": {"n": len(updated), "items": [ref(r, change=ch) for r, ch in strongest(updated)]},
+            "withdrawn": {"n": len(withdrawn), "items": [ref(r) for r, _ in withdrawn[:RECENT_N]]}}
+    return q._envelope({"end_ms": end, "windows": windows}, t0, Budget.of(None), lod="refs")
+
+
 def data_received_of(q):
     """When the world last received data from its sources: the newest raw payload's fetch time (ms)."""
     return q.conn.execute("SELECT MAX(fetched_ms) FROM raw_record").fetchone()[0]
@@ -1735,7 +1837,8 @@ def data_received_of(q):
 API_OPS = {"highlights": highlights_of, "insight_types": insight_types_of, "insight_summaries": insight_summaries_of,
            "observations": observations_of, "tenures": tenures_of, "indicators": indicators_of,
            "indicators_catalog": indicators_catalog_of, "security": security_of, "event_media": event_media_of,
-           "data_received": data_received_of, "places_index": places_index_of}
+           "data_received": data_received_of, "places_index": places_index_of,
+           "recent_changes": recent_changes_of}
 
 
 def raw_fields(sources):
