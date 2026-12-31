@@ -11,6 +11,9 @@
   "us.cisa_kev": 48,
   "us.ofac_sdn": 48,
   "tor.exits": 48,
-  "gfz.geofon": 48
+  "gfz.geofon": 48,
+  "argo.ifremer": 48,
+  "noaa.ndbc": 48,
+  "marine_ie.iwbn": 48
 }
 }

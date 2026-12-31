@@ -89,7 +89,8 @@ def test_argo_latest_sample_over_days_and_daily_requests():
     assert rows[wmo][2] == "2099-01-01T00:00Z"
     p = argo.plan("backfill", {}, None, dt.date(2026, 10, 9))
     assert len(p) == 15 and p[0].resource_key == "argo_2026-09-25.csv" and p[-1].resource_key == "argo_2026-10-09.csv"
-    assert [r.resource_key for r in argo.plan("incremental", {}, None, dt.date(2026, 10, 9))] == ["argo_2026-10-08.csv", "argo_2026-10-09.csv"]
+    assert [r.resource_key for r in argo.plan("incremental", {"last_day": "2026-10-08"}, None, dt.date(2026, 10, 9))] == [
+        "argo_2026-10-07.csv", "argo_2026-10-08.csv", "argo_2026-10-09.csv"]
 
 
 def test_marine_institute_knots_to_ms_and_qc_meaning():

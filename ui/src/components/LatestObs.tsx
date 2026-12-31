@@ -71,6 +71,10 @@ function Row({ table, row, recentH }: { table: Table; row: any[]; recentH: numbe
   const conv = table.notes?.conversions;
   const conversions: string[] = typeof conv === "string" ? [conv]
     : [...new Set(values.map(([p]) => conv?.[p]).filter((x): x is string => !!x))];
+  // where this sample was taken, when the source's platforms move (notes.position, a sentence with {lat} and {lon})
+  const lat = at("lat"), lon = at("lon");
+  const position = table.notes?.position && lat != null && lon != null
+    ? String(table.notes.position).replace("{lat}", `${fmtValue(Math.abs(lat), 2)}° ${lat < 0 ? "S" : "N"}`).replace("{lon}", `${fmtValue(Math.abs(lon), 2)}° ${lon < 0 ? "O" : "E"}`) : null;
   return (
     <div className="conn-pad">
       <p className="latest-at" data-testid="latest-at" data-recent={age?.recent ? "1" : "0"}>
@@ -80,6 +84,7 @@ function Row({ table, row, recentH }: { table: Table; row: any[]; recentH: numbe
         {values.map(([p, label, unit, digits, v]) => (
           <span key={p} className="fact" data-latest={p}><span className="fk">{label}</span> <span>{fmtValue(v as number, digits)}{unit ? (unit === "°" ? unit : ` ${unit}`) : ""}</span></span>))}
       </p>}
+      {position && <p className="xs dim" data-testid="latest-position">{position}</p>}
       {quality && <p className="xs dim">{S.latest.quality}: {quality}</p>}
       {conversions.length > 0 && <p className="xs dim">{S.latest.conversions}: {conversions.join(" · ")}</p>}
       <p className="xs dim">{S.latest.source}: {[table.notes?.source, table.attribution].filter(Boolean).join(" · ")}</p>

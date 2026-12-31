@@ -30,6 +30,7 @@ OWNERS = {
     "NOS": ("nos", "NOS — National Ocean Service (CO-OPS)", "NOAA National Ocean Service"),
     "NOAA NOS PORTS": ("nos_ports", "NOS PORTS — Physical Oceanographic Real-Time System", "NOAA National Ocean Service"),
 }
+MIN_ROWS = 100          # far below the hundreds of stations of either file: less is a truncated or an error page
 LICENCE = "Dati NOAA, pubblico dominio salvo diversa indicazione (nessuna approvazione implicita)"
 PARAMS = ["water_temp_c", "sea_level_m", "wave_height_m", "wave_period_dominant_s", "wave_period_avg_s", "wave_dir_deg",
           "wind_speed_ms", "wind_gust_ms", "wind_dir_deg", "pressure_hpa", "air_temp_c"]
@@ -45,11 +46,24 @@ def describe():
 
 
 def plan(mode, state, source, today=None):
+    """incremental (the daily publish, 2026-12-31): the observations only — the catalogue's service flags change all the
+    time and its NOS stations are also CO-OPS's, so it is read again only on purpose (backfill)."""
+    if mode == "incremental":
+        return [FetchRequest(LATEST, "ndbc_latest_obs.txt")]
     return [FetchRequest(CATALOGUE, "ndbc_activestations.xml"), FetchRequest(LATEST, "ndbc_latest_obs.txt")]
 
 
 def next_state(state, request, result, today=None):
     return state
+
+
+def usable(data) -> bool:
+    """Is this payload the catalogue or the observations, whole? (used by the API and the pipeline; never raises)"""
+    if not data:
+        return False
+    if data.lstrip().startswith(b"<"):
+        return data.count(b"<station") >= MIN_ROWS and data.rstrip().endswith(b"</stations>")
+    return len(observations(data)) >= MIN_ROWS
 
 
 def kind_of(st):

@@ -45,6 +45,11 @@ def rows(data):
     return [r for r in csv.DictReader(io.StringIO(text)) if r.get("station_id") and r.get("time") not in (None, "", "UTC")]
 
 
+def usable(data) -> bool:
+    """Is this payload the buoys' rows? (used by the API and the pipeline; never raises)"""
+    return bool(data) and bool(rows(data))
+
+
 def parse(data: bytes, meta: dict):
     sid = meta["source_id"]
     rs = rows(data)

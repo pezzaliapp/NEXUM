@@ -25,14 +25,14 @@ auth = "none"
 allowed_hosts = ["erddap.ifremer.fr"]
 
 [politeness]
-min_interval_s = 86400
+min_interval_s = 43200   # asked once a day; 12 h, so a late run never makes the next day's one skip it
 max_rps = 0.05
 conditional_get = true
 respect_retry_after = true
 
 [updates]
 mode = "incremental"
-min_poll_interval_s = 86400
+min_poll_interval_s = 43200
 
 [options]
 published_table = "ocean_argo"

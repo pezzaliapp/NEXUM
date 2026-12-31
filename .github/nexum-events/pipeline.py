@@ -63,8 +63,13 @@ PHASE1 = ("usgs.earthquakes", "nasa.eonet", "cems.rapid_mapping")
 REGISTERS = ("us.cisa_kev", "us.ofac_sdn", "tor.exits")
 # SECOND SOURCE FOR EARTHQUAKES (2026-12-30): the GEOFON bulletin (GFZ), a table only: it confirms the earthquakes of USGS
 GEOFON = "gfz.geofon"
-PUBLISH_ONLY = ("celestrak.gp", "nasa.firms", "nasa.firms.noaa20", *REGISTERS, GEOFON)
-CHECKED = {**dict.fromkeys(REGISTERS, "connectors.registers"), GEOFON: "connectors.geofon_events"}   # usable(bytes)
+# THE SEA (2026-12-31), frozen at 9 October: Argo's floats (a new day's profiles; one position a month per float), NDBC's
+# latest observations (never its catalogue) and the Irish buoys. NOAA CO-OPS is left out: 287 requests a day for water
+# levels that are old within the hour; ISPRA RMN too: it publishes no recent measurement.
+SEA = ("argo.ifremer", "noaa.ndbc", "marine_ie.iwbn")
+PUBLISH_ONLY = ("celestrak.gp", "nasa.firms", "nasa.firms.noaa20", *REGISTERS, GEOFON, *SEA)
+CHECKED = {**dict.fromkeys(REGISTERS, "connectors.registers"), GEOFON: "connectors.geofon_events",
+           "argo.ifremer": "connectors.argo", "noaa.ndbc": "connectors.ndbc", "marine_ie.iwbn": "connectors.marine_ie"}   # usable(bytes)
 RUNNERS = {"celestrak.gp": pathlib.Path(__file__).resolve().parent / "orbits.py"}
 # USGS: the current year's FDSN window (M ≥ 5.5, one request) closes any gap the 7-day feed cannot reach, then the feed
 MODES = {"usgs.earthquakes": ("backfill", "incremental")}

@@ -65,6 +65,18 @@ days before being received is counted apart, never shown as new; an update is sa
 the digits shown. Another register can be added with its registry option `dated_field` and its words in
 `ui/src/config/recent.json`.
 
+## The sea (2026-12-31)
+
+Argo, NOAA NDBC and the Irish buoys were read once (9 October). The daily publish now reads them (`SEA`): no key, no cost.
+
+- **Argo:** 15 days on the first run and after a gap, then three days a run. The card has every float's latest sample and
+  its position; the map's position changes **once a month** per float, to keep the world and its publish time in bounds.
+- **NDBC:** the latest observations only. The catalogue (names, positions, new stations) is read by hand
+  (`live fetch --source noaa.ndbc --mode backfill`): its service flags change all the time, and its NOS stations are
+  shared with CO-OPS.
+- **Left out:** CO-OPS (287 requests a day for levels old within the hour) and ISPRA RMN (no recent open measurement).
+- New floats enter the search index: watch `search_index_bytes` against `SEARCH_INDEX_MAX_BYTES`.
+
 ## USGS: deleted and merged events (2026-10-30)
 
 The 7-day feed never says that USGS deleted an event or merged a preliminary solution into another: PTWC
